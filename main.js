@@ -6,6 +6,25 @@ const FORM_ENDPOINT = 'https://formspree.io/f/mqpqennv';
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// ===== Analytics =====
+// Kirim event ke Google Analytics. Diam saja kalau GA diblokir (mis. oleh ad blocker).
+// Jangan pernah kirim data pribadi seperti email ke sini.
+function track(name, params = {}) {
+  if (typeof window.gtag === 'function') window.gtag('event', name, params);
+}
+
+// Klik link download itch.io: dicatat beserta letak tombolnya.
+document.addEventListener('click', (event) => {
+  const link = event.target.closest('a[href*="itch.io"]');
+  if (!link) return;
+  let location = 'lainnya';
+  if (link.closest('.site-header, header nav, #nav-menu')) location = 'menu';
+  else if (link.closest('#home')) location = 'hero';
+  else if (link.closest('#faq')) location = 'faq';
+  else if (link.closest('footer')) location = 'footer';
+  track('download_click', { link_location: location });
+});
+
 // ===== Menu HP =====
 const navToggle = document.querySelector('.nav-toggle');
 const navMenu = document.getElementById('nav-menu');
@@ -193,6 +212,7 @@ listenButtons.forEach((btn) => {
     }
     if (turnOn) songPlayers.forEach((player) => player.pause());
     setRole(role, turnOn);
+    if (turnOn) track('listen_role', { role });
     if (!turnOn) clearNotes(role);
     updateBand();
   });
@@ -202,6 +222,8 @@ listenButtons.forEach((btn) => {
 songPlayers.forEach((player) => {
   player.addEventListener('play', () => {
     stopBand();
+    const song = player.closest('.song-card')?.querySelector('h3')?.textContent.trim() || 'lagu';
+    track('song_preview_play', { song });
     songPlayers.forEach((other) => {
       if (other !== player) other.pause();
     });
@@ -273,6 +295,7 @@ form.addEventListener('submit', async (event) => {
       const res = await fetch(FORM_ENDPOINT, { method: 'POST', headers: { Accept: 'application/json' }, body: data });
       if (!res.ok) throw new Error(`Pendaftaran gagal: ${res.status}`);
       showStatus(`Kamu masuk daftar sebagai ${role}.`, false);
+      track('sign_up', { method: 'form_website', role });
     } else {
       saveLocally({ email: data.get('email'), role, at: new Date().toISOString() });
       showStatus(`Kamu masuk daftar sebagai ${role}. (Demo: tersimpan di browser ini saja.)`, false);
